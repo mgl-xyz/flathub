@@ -84,7 +84,7 @@ modules:
       - type: file
         path: apply_extra.sh
       - type: file
-        path: extract-data-tar.py
+        path: ../_shared/extract-data-tar.py
       - type: file
         path: cursor-wrapper
       - type: file
