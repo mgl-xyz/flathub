@@ -45,7 +45,13 @@ rm -f "$data_archive"
 # install. Skip the URL-handler entry, which points at the same binary but only
 # ever with --open-url. The first token of Exec may be a quoted path containing
 # spaces, which a plain awk split would break; handle the quoted form first.
-desktop="$(ls stage/usr/share/applications/*.desktop 2>/dev/null | grep -v url-handler | head -n 1 || true)"
+desktop=""
+for candidate in stage/usr/share/applications/*.desktop; do
+  [ -f "$candidate" ] || continue
+  case "$candidate" in *url-handler*) continue ;; esac
+  desktop="$candidate"
+  break
+done
 [ -n "$desktop" ] || { echo "no desktop entry found in .deb" >&2; exit 1; }
 exec_line="$(sed -n 's/^Exec=//p' "$desktop" | head -n 1)"
 case "$exec_line" in
