@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
 
       - name: Download the repository built by the unprivileged job
-        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        uses: actions/download-artifact@018cc2cf5baa6db3ef5c3f8a56943fffe632ef53 # v6
         with:
           name: flatpak-ostree-repo
           path: repo
@@ -64,9 +64,9 @@ jobs:
           test -n "$signing_fpr" || { echo "Signing key import produced no secret key" >&2; exit 1; }
           gpg --batch --armor --export "$signing_fpr" > /tmp/remote-public.asc
 
-          printf '%s\n' 'pinentry-mode loopback' >> "$GNUPGHOME/gpg.conf"
-          printf '%s\n' 'allow-loopback-pinentry' >> "$GNUPGHOME/gpg-agent.conf"
-          printf '%s\n' 'allow-preset-passphrase' >> "$GNUPGHOME/gpg-agent.conf"
+          printf '%s\\n' 'pinentry-mode loopback' >> "$GNUPGHOME/gpg.conf"
+          printf '%s\\n' 'allow-loopback-pinentry' >> "$GNUPGHOME/gpg-agent.conf"
+          printf '%s\\n' 'allow-preset-passphrase' >> "$GNUPGHOME/gpg-agent.conf"
           gpgconf --kill gpg-agent
           gpgconf --launch gpg-agent
           keygrip="$(gpg --batch --with-keygrip --list-secret-keys "$signing_fpr" | awk '/Keygrip/ {print $3; exit}')"
@@ -88,9 +88,9 @@ jobs:
           mkdir -p public/repo/refs/remotes
           cp site/index.html public/index.html
           bash scripts/generate-flatpakrepo.sh
-          flatpak build-update-repo public/repo \
-            --gpg-sign="$signing_fpr" \
-            --gpg-homedir="$GNUPGHOME" \
+          flatpak build-update-repo public/repo \\
+            --gpg-sign="$signing_fpr" \\
+            --gpg-homedir="$GNUPGHOME" \\
             --generate-static-deltas
           test -s public/repo/summary
           test -s public/flathub.flatpakrepo
@@ -104,8 +104,20 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git fetch origin gh-pages
-          git worktree add /tmp/gh-pages origin/gh-pages
+
+          # The first deployment has no gh-pages branch yet. Initialize an
+          # empty publishing repository in that case; subsequent runs update
+          # the existing branch without touching the source branch.
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git fetch origin gh-pages
+            git worktree add /tmp/gh-pages origin/gh-pages
+          else
+            git init --quiet --initial-branch=gh-pages /tmp/gh-pages
+            git -C /tmp/gh-pages remote add origin "$(git remote get-url origin)"
+            git -C /tmp/gh-pages config user.name "github-actions[bot]"
+            git -C /tmp/gh-pages config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          fi
+
           rsync -a --delete --exclude=.git public/ /tmp/gh-pages/
           cd /tmp/gh-pages
           git add -A
