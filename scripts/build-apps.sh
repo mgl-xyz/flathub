@@ -26,5 +26,11 @@ for descriptor in "${descriptors[@]}"; do
     "$build_root/$app_id" "$manifest"
 done
 
+# OSTree ref enumeration expects the remote-ref namespace to exist even when
+# this repository only contains local app refs. flatpak-builder may leave it
+# absent in a freshly-created repository, causing static-delta generation to
+# fail with: opendir(refs/remotes): No such file or directory.
+mkdir -p "$repo_dir/refs/remotes"
+
 flatpak build-update-repo "$repo_dir" --generate-static-deltas
 echo "All declared applications built into $repo_dir"
