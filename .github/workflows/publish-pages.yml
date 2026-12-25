@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
 
       - name: Download the repository built by the unprivileged job
-        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        uses: actions/download-artifact@018cc2cf5baa6db3ef5c3f8a56943fffe632ef53 # v6
         with:
           name: flatpak-ostree-repo
           path: repo
@@ -104,8 +104,20 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git fetch origin gh-pages
-          git worktree add /tmp/gh-pages origin/gh-pages
+
+          # The first deployment has no gh-pages branch yet. Initialize an
+          # empty publishing repository in that case; subsequent runs update
+          # the existing branch without touching the source branch.
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git fetch origin gh-pages
+            git worktree add /tmp/gh-pages origin/gh-pages
+          else
+            git init --quiet --initial-branch=gh-pages /tmp/gh-pages
+            git -C /tmp/gh-pages remote add origin "$(git remote get-url origin)"
+            git -C /tmp/gh-pages config user.name "github-actions[bot]"
+            git -C /tmp/gh-pages config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          fi
+
           rsync -a --delete --exclude=.git public/ /tmp/gh-pages/
           cd /tmp/gh-pages
           git add -A
