@@ -4,8 +4,8 @@
 # Prints the current version + the Linux .deb build as JSON on stdout:
 #   { "version": "1.34.0", "releaseDate": "YYYY-MM-DD",
 #     "sources": [ { "filename": "qoder-ide.deb", "arch": "x86_64", "url": "..." } ] }
-# Logs go to stderr. No hashing, no manifest rewriting; FlatPark downloads the
-# URL and computes the extra-data sha256/size at build time. The version is
+# Logs go to stderr. The shared updater downloads the URL, computes SHA-256/size,
+# verifies apply_extra and opens a review-only PR. The version is
 # compared against the latest <release> in the AppStream metainfo.
 #
 # Upstream publishes no release index for the IDE download host, but the website
