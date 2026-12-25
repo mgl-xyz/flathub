@@ -64,9 +64,9 @@ jobs:
           test -n "$signing_fpr" || { echo "Signing key import produced no secret key" >&2; exit 1; }
           gpg --batch --armor --export "$signing_fpr" > /tmp/remote-public.asc
 
-          printf '%s\\n' 'pinentry-mode loopback' >> "$GNUPGHOME/gpg.conf"
-          printf '%s\\n' 'allow-loopback-pinentry' >> "$GNUPGHOME/gpg-agent.conf"
-          printf '%s\\n' 'allow-preset-passphrase' >> "$GNUPGHOME/gpg-agent.conf"
+          printf '%s\n' 'pinentry-mode loopback' >> "$GNUPGHOME/gpg.conf"
+          printf '%s\n' 'allow-loopback-pinentry' >> "$GNUPGHOME/gpg-agent.conf"
+          printf '%s\n' 'allow-preset-passphrase' >> "$GNUPGHOME/gpg-agent.conf"
           gpgconf --kill gpg-agent
           gpgconf --launch gpg-agent
           keygrip="$(gpg --batch --with-keygrip --list-secret-keys "$signing_fpr" | awk '/Keygrip/ {print $3; exit}')"
@@ -88,9 +88,9 @@ jobs:
           mkdir -p public/repo/refs/remotes
           cp site/index.html public/index.html
           bash scripts/generate-flatpakrepo.sh
-          flatpak build-update-repo public/repo \\
-            --gpg-sign="$signing_fpr" \\
-            --gpg-homedir="$GNUPGHOME" \\
+          flatpak build-update-repo public/repo \
+            --gpg-sign="$signing_fpr" \
+            --gpg-homedir="$GNUPGHOME" \
             --generate-static-deltas
           test -s public/repo/summary
           test -s public/flathub.flatpakrepo
