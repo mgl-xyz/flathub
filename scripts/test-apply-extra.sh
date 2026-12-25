@@ -10,6 +10,8 @@ payload_name="$2"
 deb="$(realpath "$3")"
 case "$payload_name" in ""|*/*|*..*|*[!A-Za-z0-9._+-]*) echo "invalid extra-data filename: $payload_name" >&2; exit 2 ;; esac
 [ -f "$app_dir/apply_extra.sh" ] || { echo "missing apply_extra.sh in $app_dir" >&2; exit 1; }
+extractor="$app_dir/extract-data-tar.py"
+if [ ! -f "$extractor" ]; then extractor="$(dirname "$app_dir")/_shared/extract-data-tar.py"; fi
 [ -f "$deb" ] || { echo "missing Debian payload: $deb" >&2; exit 1; }
 command -v bwrap >/dev/null
 command -v bsdtar >/dev/null
@@ -22,8 +24,8 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -p "$work/bin" "$work/extra"
-if [ -f "$app_dir/extract-data-tar.py" ]; then
-  install -m755 "$app_dir/extract-data-tar.py" "$work/bin/extract-data-tar"
+if [ -f "$extractor" ]; then
+  install -m755 "$extractor" "$work/bin/extract-data-tar"
 fi
 install -m755 "$app_dir/apply_extra.sh" "$work/extra/apply_extra.sh"
 install -m644 "$deb" "$work/extra/$payload_name"
