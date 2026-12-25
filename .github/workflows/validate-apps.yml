@@ -37,7 +37,7 @@ jobs:
             scripts/update-apps.py \
             scripts/test-safe-extract.py \
             scripts/test-apply-extra-fixture.py \
-            apps/com.cursor.Cursor/extract-data-tar.py
+            apps/_shared/extract-data-tar.py
 
       - name: Validate descriptors, payload pins and source paths
         run: python3 scripts/validate-apps.py
