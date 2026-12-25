@@ -2,16 +2,15 @@
 
 This repository uses the FlatPark packaging model. The application files and packaging conventions are sourced from the corresponding FlatPark app implementation, reviewed, and then maintained here. We do not reimplement a separate packaging system for every application, and we do not blindly trust upstream changes.
 
-The initial supported applications are:
+The first imported candidate is Cursor, using the existing hosted application ID `com.cursor.Cursor`. FlatPark's upstream ID is `co.anysphere.cursor`; this repository adapts the ID to preserve the existing OSTree ref and installed-app upgrade path.
 
-- Cursor: `co.anysphere.cursor`
-- Trae CN: `com.bytedance.TraeCN`
+The existing international Trae package (`com.trae.app`) is not migrated yet. FlatPark's available Trae entry is the separate China edition (`com.bytedance.TraeCN`), so it must not be substituted for the international product.
 
-These are the first two entries, not a permanent allowlist. Additional applications may be added by following this document.
+These are migration decisions, not a permanent allowlist. Additional applications may be added by following this document.
 
 ## 1. Core principles
 
-1. **One repository, many independent apps.** Each app has its own directory, Flatpak manifest, FlatPark descriptor, updater, extraction/launcher helpers, desktop integration and metadata. Shared CI and repository publication logic should be reused.
+1. **One repository, many independent apps.** Each app has its own directory, Flatpak manifest, FlatPark descriptor, updater, extraction/launcher helpers, desktop integration and metadata. Shared CI and repository publication logic should be reused. `scripts/build-apps.sh` builds all declared manifests into one OSTree repository; `build-publish-apps.yml` uploads that repository as an artifact, then calls the single `publish-pages.yml` signer/deployer. The build job never receives signing keys.
 2. **Follow the FlatPark implementation.** Start from the corresponding app directory and shared files in the official [FlatPark repository](https://github.com/flatpark/flatpark), including its manifest format, descriptor conventions, helper scripts and update workflow. Record the exact upstream commit or release used as the reference. Do not replace the model with an unrelated custom packaging design.
 3. **Review before adopting.** Every imported or updated file must be inspected. Upstream presence is not proof of safety. Review scripts, commands, network destinations, archive handling, permissions, runtime requirements, build steps and workflow changes before use.
 4. **Keep vendor application payloads upstream-hosted.** Prefer Flatpak `extra-data` so the user's Flatpak installation downloads the vendor payload from the declared upstream URL and verifies the pinned SHA-256 and size. Do not commit proprietary application binaries or silently mirror them into this repository.
@@ -55,7 +54,7 @@ Do not invent a generic manifest schema that diverges from FlatPark. Keep the ac
 
 For every new application, follow this sequence:
 
-1. **Identify the official product.** Confirm the vendor, product website, official Linux download page, supported Linux formats and application identity. Do not use third-party repacks as the default source.
+1. **Identify the official product.** Confirm the vendor, product website, official Linux download page, supported Linux formats and application identity. Third-party Flatpak packaging is acceptable as an integration reference, but the application payload must still come from a vendor-controlled official release channel. A repack is not automatically disqualified: it must be reviewed to determine exactly what is changed and why.
 2. **Find its FlatPark implementation.** Locate the app by its Flatpak ID in FlatPark's `registry/<app-id>/` directory. Inspect its descriptor, manifest, scripts, metadata and any shared dependencies it references.
 3. **Pin the reference.** Record the FlatPark repository URL and exact commit SHA used for the import. Do not base a security review on a moving `main` branch alone.
 4. **Review every imported file.** Compare the source files with the pinned upstream revision. Understand every executable line, command, permission and network request. Review shared helper scripts too.
@@ -79,9 +78,9 @@ An automated update check may propose changes to the explicitly managed payload 
 - SHA-256 and exact byte size.
 - Architecture-specific payload entries.
 
-The updater must not rewrite or modify scripts, descriptors, permissions, runtime/base versions, build commands, workflow files, shared helpers, signing configuration or publication configuration.
+The updater must not rewrite or modify scripts, descriptors, permissions, runtime/base versions, build commands, workflow files, shared helpers, signing configuration or publication configuration. The manifest must mark the updater-owned source block with `# BEGIN MANAGED EXTRA-DATA` and `# END MANAGED EXTRA-DATA`; no other manifest content is updater-managed.
 
-The updater must validate the response schema, version format, architecture mapping, URL scheme/host/path and payload type. Missing, malformed or unexpected values must stop the update. Never fall back to an arbitrary URL or silently select a different release channel.
+The scheduled `update-apps.yml` workflow runs `scripts/update-apps.py` twice daily and runs `--verify-current` weekly to detect payload changes behind an unchanged vendor URL. The updater validates the resolver's static HTTPS endpoints against `allowed_update_api_hosts` and `allowed_download_hosts`, then validates the response schema, version format, architecture mapping, URL scheme/host and filename. On a new payload it downloads each architecture, computes SHA-256 and exact size, and runs the app's `apply_extra.sh` in an offline uid-0/no-capabilities bubblewrap sandbox before writing pins. It changes only the managed `extra-data` block and the top AppStream release entry, then opens a review-only PR. It never auto-merges. Missing, malformed or unexpected values stop the update. Updates to the vendor payload remain distinct from packaging changes: changing an update endpoint or disabling auto-update behavior requires code review.
 
 ### Packaging or behavior updates
 
@@ -104,13 +103,13 @@ All updates must retain a reviewable diff against the currently approved files a
 ### Script and archive controls
 
 - Use strict shell error handling and quote variable expansions.
-- Validate archive contents and expected top-level paths before extraction.
-- Reject path traversal, absolute paths, unexpected symlinks and unexpected file types.
-- Extract only the files required by the application.
+- Validate every archive member path and file type before extraction, then validate the expected application path before moving it into the app payload.
+- Reject path traversal, absolute paths, duplicate entries, escaping symlinks/hardlinks and unexpected special files.
+- Extract into an isolated staging directory and retain only the application tree and required launcher metadata.
 - Do not preserve setuid/setgid bits or vendor ownership in the app payload.
 - Do not run vendor install scripts, package maintainer scripts or arbitrary post-install hooks.
 - Keep extraction offline and deterministic; it must not fetch additional code.
-- Do not modify the vendor application payload except where the reviewed FlatPark integration explicitly requires it. Document every such modification.
+- Do not modify the vendor application payload except where the reviewed FlatPark integration explicitly requires it. Prefer disabling the vendor's self-update mechanism through supported launch flags or configuration so updates are delivered through this signed Flatpak remote. Document every change. Any binary patching, code injection, replacement executable or downloaded secondary payload requires a separate security review.
 
 ### Sandbox and runtime controls
 

@@ -22,7 +22,7 @@ Title=${remote_title}
 Url=${base_url}/repo/
 Homepage=${base_url}
 Comment=Shared Flatpak remote for mgl-xyz applications
-Description=Hosted Flatpak remote for Cursor and Trae packages maintained in mgl-xyz.
+Description=Hosted Flatpak remote for applications maintained in mgl-xyz.
 GPGVerify=true
 GPGKey=${gpg_key_b64}
 EOT

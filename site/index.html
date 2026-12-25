@@ -190,9 +190,8 @@
 
       <section class="info">
         <strong>Tips / 提示：</strong>
-        The generated repository descriptor points to the GitHub Pages hosted remote.
-        If you maintain packages in this ecosystem, publish your Flatpak artifacts into the shared <code>repo/</code> directory.
-        生成的仓库描述文件会指向 GitHub Pages 托管地址；如果你是维护者，请将 Flatpak 构建产物发布到共享的 <code>repo/</code> 目录。
+        The remote is built from reviewed app manifests in the source repository. Pull requests run validation and builds without signing keys; after a reviewed change reaches <code>main</code>, one central workflow builds the complete OSTree repository and calls the signed Pages publisher.
+        远程仓库由源仓库中经过审查的应用 Manifest 构建。PR 验证和构建不会接触签名密钥；审核后的变更进入 <code>main</code> 后，由统一工作流构建完整 OSTree 仓库并调用签名发布流程。
       </section>
 
       <footer>

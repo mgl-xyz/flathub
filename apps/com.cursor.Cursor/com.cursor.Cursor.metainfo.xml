@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.cursor.Cursor</id>
+  <name>Cursor</name>
+  <summary>The AI code editor</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary=https://cursor.com/terms-of-service</project_license>
+  <developer id="co.anysphere">
+    <name>Anysphere</name>
+  </developer>
+  <url type="homepage">https://cursor.com</url>
+  <url type="bugtracker">https://github.com/flatpark/flatpark/issues</url>
+  <url type="help">https://github.com/flatpark/flatpark/issues</url>
+  <description>
+    <p>Cursor is an AI code editor built on VS Code. It keeps the editor, extensions and keybindings you already know, and adds model-driven editing: an agent that carries out multi-step work across a codebase, inline edits from a prompt, multi-line autocomplete, and a chat that can read the project you have open.</p>
+    <ul>
+      <li>Hand the agent a task and review the edits it proposes across files.</li>
+      <li>Rewrite a selection from a natural-language instruction, in place.</li>
+      <li>Ask questions about the open project, with the relevant code in context.</li>
+      <li>Import your VS Code extensions, themes and settings in one step.</li>
+    </ul>
+    <p>This is a community package of Cursor, maintained independently and unaffiliated with Anysphere. It repackages the official upstream Linux Debian build unmodified.</p>
+    <p>An account with Anysphere is required for the AI features, and paid plans apply beyond the free tier; the editor itself is free to install.</p>
+    <p>Permissions: this package grants network, display, GPU, audio, notifications and keyring access, and your home directory. An IDE is pointed at source trees wherever they already live, and Cursor keeps its extensions, CLI state and agent rules in <code>~/.cursor</code>, so the home grant is what makes the editor, the integrated terminal and the agent agree on what a path means. To narrow it to one tree instead:</p>
+    <ul>
+      <li><code>flatpak override --user --nofilesystem=home --filesystem=~/Projects com.cursor.Cursor</code></li>
+    </ul>
+    <p>Cursor uses the Freedesktop SDK for sandbox-native Git, Python and native build tools. Commands not available inside the sandbox are not forwarded to the host by this package.</p>
+    <p>Use <code>flatpak run --command=mise com.cursor.Cursor use -g node</code> to install Node.js for this app. See the mise documentation for project toolchains. To switch mise off, run <code>flatpak override --user --env=FLATPARK_MISE=off com.cursor.Cursor</code> and restart the app. Set <code>FLATPARK_MISE=on</code> to switch it on again.</p>
+    <p>To activate an installed Freedesktop SDK extension for branch 26.08, set <code>FLATPAK_ENABLE_SDK_EXT</code> to its extension name, for example <code>node26</code>, or use a comma-separated list.</p>
+    <p>Updates come through Flatpak: this package tracks upstream's own download endpoint, so a new upstream build arrives with <code>flatpak update</code>. Cursor's built-in updater stays switched off here.</p>
+  </description>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Work with coding agents alongside the source editor</caption>
+      <image>https://cursor.com/marketing-static/_next/image?url=https%3A%2F%2Fptht05hbb1ssoooe.public.blob.vercel-storage.com%2Fassets%2Fchangelog%2Fagent-tabs&amp;w=1920&amp;q=70</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <categories>
+    <category>Development</category>
+    <category>IDE</category>
+    <category>TextEditor</category>
+  </categories>
+  <keywords>
+    <keyword>ai</keyword>
+    <keyword>agent</keyword>
+    <keyword>coding</keyword>
+    <keyword>editor</keyword>
+    <keyword>ide</keyword>
+    <keyword>cursor</keyword>
+  </keywords>
+  <branding>
+    <color type="primary">#181818</color>
+  </branding>
+  <recommends>
+    <display_length compare="ge">1024</display_length>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </recommends>
+  <provides>
+    <binary>cursor</binary>
+    <mediatype>x-scheme-handler/cursor</mediatype>
+    <mediatype>application/x-cursor-workspace</mediatype>
+  </provides>
+  <launchable type="desktop-id">com.cursor.Cursor.desktop</launchable>
+  <releases>
+    <release version="3.36.4" date="2026-12-23">
+      <description></description>
+    </release>
+    <release version="3.35.11" date="2026-12-18">
+      <description></description>
+    </release>
+    <release version="3.35.4" date="2026-12-16">
+      <description></description>
+    </release>
+    <release version="3.34.23" date="2026-12-14">
+      <description></description>
+    </release>
+    <release version="3.34.14" date="2026-12-11">
+      <description></description>
+    </release>
+    <release version="3.34.8" date="2026-12-10">
+      <description></description>
+    </release>
+    <release version="3.33.38" date="2026-12-09">
+      <description></description>
+    </release>
+    <release version="3.33.34" date="2026-12-07">
+      <description></description>
+    </release>
+    <release version="3.33.23" date="2026-12-04">
+      <description></description>
+    </release>
+    <release version="3.32.25" date="2026-12-01">
+      <description></description>
+    </release>
+    <release version="3.32.24" date="2026-11-30">
+      <description></description>
+    </release>
+    <release version="3.32.23" date="2026-11-30">
+      <description></description>
+    </release>
+    <release version="3.32.10" date="2026-11-26">
+      <description></description>
+    </release>
+    <release version="3.32.4" date="2026-11-24">
+      <description></description>
+    </release>
+    <release version="3.31.15" date="2026-11-20">
+      <description></description>
+    </release>
+    <release version="3.31.11" date="2026-11-19">
+      <description></description>
+    </release>
+    <release version="3.30.14" date="2026-11-13">
+      <description></description>
+    </release>
+    <release version="3.30.8" date="2026-11-11">
+      <description></description>
+    </release>
+    <release version="3.29.15" date="2026-11-08">
+      <description></description>
+    </release>
+    <release version="3.29.9" date="2026-11-05">
+      <description></description>
+    </release>
+    <release version="3.28.7" date="2026-11-03">
+      <description></description>
+    </release>
+    <release version="3.27.22" date="2026-10-27">
+      <description></description>
+    </release>
+    <release version="3.27.14" date="2026-10-23">
+      <description></description>
+    </release>
+    <release version="3.27.12" date="2026-10-23">
+      <description></description>
+    </release>
+    <release version="3.27.6" date="2026-10-21">
+      <description></description>
+    </release>
+    <release version="3.26.16" date="2026-10-21">
+      <description></description>
+    </release>
+    <release version="3.26.13" date="2026-10-20">
+      <description></description>
+    </release>
+    <release version="3.25.9" date="2026-10-15">
+      <description></description>
+    </release>
+    <release version="3.25.6" date="2026-10-15">
+      <description></description>
+    </release>
+    <release version="3.24.18" date="2026-10-13">
+      <description></description>
+    </release>
+    <release version="3.24.12" date="2026-10-09">
+      <description></description>
+    </release>
+    <release version="3.24.9" date="2026-10-08">
+      <description></description>
+    </release>
+    <release version="3.23.23" date="2026-10-05">
+      <description></description>
+    </release>
+    <release version="3.23.12" date="2026-10-01">
+      <description></description>
+    </release>
+    <release version="3.22.12" date="2026-09-26">
+      <description></description>
+    </release>
+    <release version="3.22.7" date="2026-09-24">
+      <description></description>
+    </release>
+    <release version="3.21.18" date="2026-09-22">
+      <description></description>
+    </release>
+    <release version="3.21.16" date="2026-09-19">
+      <description></description>
+    </release>
+    <release version="3.21.13" date="2026-09-18">
+      <description></description>
+    </release>
+    <release version="3.21.9" date="2026-09-17">
+      <description></description>
+    </release>
+    <release version="3.20.21" date="2026-09-13">
+      <description></description>
+    </release>
+    <release version="3.20.17" date="2026-09-12">
+      <description></description>
+    </release>
+    <release version="3.20.10" date="2026-09-10">
+      <description></description>
+    </release>
+    <release version="3.19.19" date="2026-09-08">
+      <description></description>
+    </release>
+    <release version="3.19.13" date="2026-09-04">
+      <description></description>
+    </release>
+    <release version="3.19.7" date="2026-09-02">
+      <description></description>
+    </release>
+    <release version="3.18.25" date="2026-09-01">
+      <description></description>
+    </release>
+    <release version="3.18.9" date="2026-08-27">
+      <description></description>
+    </release>
+    <release version="3.17.21" date="2026-08-25">
+      <description></description>
+    </release>
+    <release version="3.17.19" date="2026-08-24">
+      <description></description>
+    </release>
+    <release version="3.17.8" date="2026-08-20">
+      <description></description>
+    </release>
+    <release version="3.16.29" date="2026-08-18">
+      <description></description>
+    </release>
+    <release version="3.16.17" date="2026-08-14">
+      <url>https://cursor.com/changelog</url>
+    </release>
+  </releases>
+</component>

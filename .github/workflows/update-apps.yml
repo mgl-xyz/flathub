@@ -1,0 +1,92 @@
+name: Check vendor updates and open review PRs
+
+on:
+  schedule:
+    - cron: '17 6,18 * * *'
+    - cron: '23 4 * * 0'
+  workflow_dispatch:
+    inputs:
+      verify_current:
+        description: Re-download current pinned payloads and verify their SHA-256/size
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flatpak-vendor-update-check
+  cancel-in-progress: false
+
+jobs:
+  check-updates:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Check out main without persistent write credentials
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Skip duplicate update proposals
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          existing="$(gh pr list --base main --state open --search 'Update verified Flatpak vendor payloads in:title' --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            echo "An update proposal PR is already open: #$existing"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install resolver, payload and sandbox test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl jq python3-yaml bubblewrap libarchive-tools
+
+      - name: Resolve vendor versions and verify payload pins
+        if: steps.existing.outputs.skip != 'true'
+        env:
+          VERIFY_CURRENT: ${{ github.event.schedule == '23 4 * * 0' || inputs.verify_current }}
+        run: |
+          if [ "$VERIFY_CURRENT" = "true" ]; then
+            python3 scripts/update-apps.py --verify-current
+          else
+            python3 scripts/update-apps.py
+          fi
+
+      - name: Detect reviewed app metadata changes
+        if: steps.existing.outputs.skip != 'true'
+        id: changes
+        run: |
+          if git diff --quiet -- apps/; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open a review-only update PR and dispatch unprivileged validation
+        if: steps.existing.outputs.skip != 'true' && steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch="automation/vendor-pins-$(date -u +%Y%m%d%H%M%S)"
+          git checkout -b "$branch"
+          git add apps/
+          git commit -m "update: refresh verified vendor payload pins"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --set-upstream origin "$branch"
+          gh pr create \
+            --base main \
+            --head "$branch" \
+            --title "Update verified Flatpak vendor payloads" \
+            --body "Automated update proposal. The resolver used the app-specific HTTPS allowlist, downloaded each changed architecture payload, computed SHA-256 and size, and ran the app's apply_extra in an offline uid-0/no-capabilities sandbox. This PR changes only pinned extra-data metadata and the AppStream release entry. No auto-merge is enabled; review the diff and checks before merging."
+          gh workflow run validate-apps.yml --ref "$branch"

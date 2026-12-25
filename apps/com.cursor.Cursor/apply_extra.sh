@@ -1,0 +1,81 @@
+#!/bin/sh
+set -eu
+
+# The archive listing uses a pipeline; enable pipefail where supported so a
+# failed bsdtar listing cannot be mistaken for a valid member list.
+# shellcheck disable=SC3040
+(set -o pipefail) 2> /dev/null && set -o pipefail || true
+
+# Runs offline at install time inside org.freedesktop.Platform. Upstream ships
+# Cursor as a plain FHS .deb: the whole Electron application tree lives under
+# /usr/share/cursor (Chromium, the VS Code-derived app resources, the bundled
+# extensions and the `cursor` CLI), plus a desktop entry, an icon and a couple of
+# system files. Keep the application directory at /app/extra/cursor, the stable
+# path the wrapper execs.
+#
+# Not staged: etc/apparmor.d and etc/sysctl.d, which configure the host's
+# unprivileged-userns policy for Chromium's own sandbox — inside Flatpak that
+# job belongs to zypak. The desktop files, icon, MIME definition and AppStream
+# metainfo are shipped by the manifest at *build* time, because extra-data is
+# fetched later on the user's machine and anything Flatpak must export cannot
+# come from here.
+
+LC_ALL=C
+export LC_ALL
+
+extra_root="${EXTRA_ROOT:-/app/extra}"
+cd "$extra_root"
+
+deb="cursor.deb"
+[ -f "$deb" ] || { echo "missing extra-data: $deb" >&2; exit 1; }
+
+# Read exactly one data.tar member from the .deb ar container. The
+# compressed member is staged temporarily so the Python extractor can validate
+# every tar header before it writes any file.
+rm -rf stage cursor
+mkdir stage
+data_member="$(bsdtar -tf "$deb" | awk '$0 ~ /^data[.]tar([.][A-Za-z0-9]+)?$/ { if (found) exit 2; found=$0 } END { if (!found) exit 1; print found }')"
+data_archive="$(mktemp "$extra_root/data.tar.XXXXXX")"
+trap 'rm -f "$data_archive"' EXIT
+bsdtar -xOf "$deb" "$data_member" > "$data_archive"
+python3 /app/bin/extract-data-tar "$data_archive" stage
+rm -f "$data_archive"
+
+# The launcher name and its directory are read out of the .deb's own desktop
+# entry rather than hardcoded, so a rename upstream cannot ship a pin nobody can
+# install. Skip the URL-handler entry, which points at the same binary but only
+# ever with --open-url.
+desktop=""
+for candidate in stage/usr/share/applications/*.desktop; do
+  [ -f "$candidate" ] || continue
+  case "$candidate" in *url-handler*) continue ;; esac
+  desktop="$candidate"
+  break
+done
+[ -n "$desktop" ] || { echo "no desktop entry found in .deb" >&2; exit 1; }
+exec_line="$(sed -n 's/^Exec=//p' "$desktop" | head -n 1)"
+app_path="$(printf '%s\n' "$exec_line" | awk '{print $1}')"
+case "$app_path" in
+  /usr/share/cursor/*) ;;
+  *) echo "unexpected Cursor executable path in .deb: $app_path" >&2; exit 1 ;;
+esac
+app_dir="$(dirname "$app_path")"
+launcher="$(basename "$app_path")"
+
+[ -x "stage$app_dir/$launcher" ] || { echo "Cursor binary not found in .deb: $app_path" >&2; exit 1; }
+# The Electron app resolves its resources next to the executable, so the whole
+# application directory moves as one.
+mv "stage$app_dir" cursor
+rm -rf stage "$deb"
+[ -x "cursor/$launcher" ] || { echo "Cursor binary missing after stage" >&2; exit 1; }
+[ -d cursor/resources/app ] || { echo "application resources not found in .deb" >&2; exit 1; }
+
+# The .deb records chrome-sandbox setuid. Chromium goes through zypak here, so
+# that helper is never used, and a system-wide install would otherwise write a
+# setuid-root binary into the deploy tree. Clear the bits explicitly rather than
+# via a tar option, which would put every mode at the mercy of the umask
+# apply_extra happens to run under.
+chmod -R a-s cursor
+
+# Record the launcher name for the wrapper, which cannot read the .deb itself.
+printf '%s\n' "$launcher" > cursor-launcher

@@ -1,121 +1,114 @@
-name: Publish hosted remote
+name: Publish signed hosted remote
 
 on:
-  push:
-    branches:
-      - main
-      - master
-      - work
-    paths:
-      - 'repo/**'
-      - 'scripts/generate-flatpakrepo.sh'
-      - '.github/workflows/publish-pages.yml'
-      - 'README.md'
-      - 'site/index.html'
-  workflow_dispatch:
+  workflow_call:
+    secrets:
+      FLATPAK_SIGN_PRIVATE_KEY_ASC:
+        required: true
+      FLATPAK_SIGN_PW:
+        required: true
 
-env:
-  FLATPAK_REMOTE_BASE_URL: https://mgl-xyz.github.io/flathub
-  FLATPAK_REMOTE_NAME: flathub
-  FLATPAK_REMOTE_TITLE: mgl-xyz Flathub Remote
+permissions:
+  contents: read
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: flatpak-production
     permissions:
       contents: write
-
+      actions: read
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - name: Check out source without persistent write credentials
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Install Flatpak tooling
+      - name: Download the repository built by the unprivileged job
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: flatpak-ostree-repo
+          path: repo
+
+      - name: Require signing material
+        env:
+          SIGNING_KEY: ${{ secrets.FLATPAK_SIGN_PRIVATE_KEY_ASC }}
+          SIGNING_PASSPHRASE: ${{ secrets.FLATPAK_SIGN_PW }}
+        run: |
+          test -n "$SIGNING_KEY" || { echo "Missing FLATPAK_SIGN_PRIVATE_KEY_ASC" >&2; exit 1; }
+          test -n "$SIGNING_PASSPHRASE" || { echo "Missing FLATPAK_SIGN_PW" >&2; exit 1; }
+
+      - name: Install Flatpak and signing tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak
+          sudo apt-get install -y flatpak gnupg rsync
 
-      - name: Prepare Pages payload
+      - name: Prepare and sign Pages payload
         env:
+          FLATPAK_REMOTE_BASE_URL: https://mgl-xyz.github.io/flathub
           FLATPAK_REMOTE_GPG_KEY_FILE: /tmp/remote-public.asc
-          FLATPAK_REMOTE_PUBLIC_KEY_ASC: ${{ secrets.FLATPAK_REMOTE_PUBLIC_KEY_ASC }}
-          FLATPAK_SIGN_PRIVATE_KEY_ASC: ${{ secrets.FLATPAK_SIGN_PRIVATE_KEY_ASC }}
-        run: |
-          if [[ -n "${FLATPAK_SIGN_PRIVATE_KEY_ASC}" ]]; then
-            export GNUPGHOME="$(mktemp -d)"
-            chmod 700 "${GNUPGHOME}"
-            printf '%s' "${FLATPAK_SIGN_PRIVATE_KEY_ASC}" | gpg --batch --import
-            gpg --batch --armor --export > /tmp/remote-public.asc
-            rm -rf "${GNUPGHOME}"
-          else
-            printf '%s' "${FLATPAK_REMOTE_PUBLIC_KEY_ASC}" > /tmp/remote-public.asc
-          fi
-          rm -rf public
-          mkdir -p public
-          cp -R repo public/repo
-          cp site/index.html public/index.html
-          ./scripts/generate-flatpakrepo.sh
-
-      - name: Sign and update repo (OSTree-compatible)
-        env:
           FLATPAK_SIGN_PRIVATE_KEY_ASC: ${{ secrets.FLATPAK_SIGN_PRIVATE_KEY_ASC }}
           FLATPAK_SIGN_PW: ${{ secrets.FLATPAK_SIGN_PW }}
         run: |
-          if [[ -z "${FLATPAK_SIGN_PRIVATE_KEY_ASC}" || -z "${FLATPAK_SIGN_PW}" ]]; then
-            echo "Skipping summary signing because one or more signing secrets are missing."
-            exit 0
-          fi
+          set -euo pipefail
+          test -f repo/config
+          test -f repo/summary
+          GNUPGHOME="$(mktemp -d)"
+          export GNUPGHOME
+          chmod 700 "$GNUPGHOME"
+          trap 'gpgconf --kill all >/dev/null 2>&1 || true; rm -rf "$GNUPGHOME"' EXIT
 
-          export GNUPGHOME="$(mktemp -d)"
-          chmod 700 "${GNUPGHOME}"
-          printf '%s\n' 'pinentry-mode loopback' >> "${GNUPGHOME}/gpg.conf"
-          printf '%s\n' 'allow-loopback-pinentry' >> "${GNUPGHOME}/gpg-agent.conf"
-          printf '%s\n' 'allow-preset-passphrase' >> "${GNUPGHOME}/gpg-agent.conf"
-
-          printf '%s' "${FLATPAK_SIGN_PRIVATE_KEY_ASC}" | gpg --batch --import
-
+          printf '%s' "$FLATPAK_SIGN_PRIVATE_KEY_ASC" | gpg --batch --import
           signing_fpr="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1=="fpr" {print $10; exit}')"
-          if [[ -z "${signing_fpr}" ]]; then
-            echo "No secret key fingerprint found after importing FLATPAK_SIGN_PRIVATE_KEY_ASC." >&2
-            exit 1
-          fi
+          test -n "$signing_fpr" || { echo "Signing key import produced no secret key" >&2; exit 1; }
+          gpg --batch --armor --export "$signing_fpr" > /tmp/remote-public.asc
 
-          keygrip="$(gpg --batch --with-keygrip --list-secret-keys "${signing_fpr}" | awk '/Keygrip/ {print $3; exit}')"
-          if [[ -z "${keygrip}" ]]; then
-            echo "No keygrip found for signing key ${signing_fpr}." >&2
-            exit 1
-          fi
-
+          printf '%s\n' 'pinentry-mode loopback' >> "$GNUPGHOME/gpg.conf"
+          printf '%s\n' 'allow-loopback-pinentry' >> "$GNUPGHOME/gpg-agent.conf"
+          printf '%s\n' 'allow-preset-passphrase' >> "$GNUPGHOME/gpg-agent.conf"
           gpgconf --kill gpg-agent
           gpgconf --launch gpg-agent
-
+          keygrip="$(gpg --batch --with-keygrip --list-secret-keys "$signing_fpr" | awk '/Keygrip/ {print $3; exit}')"
+          test -n "$keygrip" || { echo "Could not determine signing keygrip" >&2; exit 1; }
           preset_cmd="$(command -v gpg-preset-passphrase || true)"
-          if [[ -z "${preset_cmd}" ]]; then
+          if [ -z "$preset_cmd" ]; then
             for candidate in /usr/lib/gnupg/gpg-preset-passphrase /usr/lib/gnupg2/gpg-preset-passphrase; do
-              if [[ -x "${candidate}" ]]; then
-                preset_cmd="${candidate}"
-                break
-              fi
+              if [ -x "$candidate" ]; then preset_cmd="$candidate"; break; fi
             done
           fi
-          if [[ -z "${preset_cmd}" ]]; then
-            echo "gpg-preset-passphrase binary not found." >&2
-            exit 1
-          fi
+          test -n "$preset_cmd" || { echo "gpg-preset-passphrase not found" >&2; exit 1; }
+          "$preset_cmd" --preset --passphrase "$FLATPAK_SIGN_PW" "$keygrip"
 
-          "${preset_cmd}" --preset --passphrase "${FLATPAK_SIGN_PW}" "${keygrip}"
-
+          rm -rf public
+          mkdir -p public
+          cp -a repo public/repo
+          cp site/index.html public/index.html
+          bash scripts/generate-flatpakrepo.sh
           flatpak build-update-repo public/repo \
-            --gpg-sign="${signing_fpr}" \
-            --gpg-homedir="${GNUPGHOME}" \
+            --gpg-sign="$signing_fpr" \
+            --gpg-homedir="$GNUPGHOME" \
             --generate-static-deltas
+          test -s public/repo/summary
+          test -s public/flathub.flatpakrepo
+          grep -q '^GPGVerify=true$' public/flathub.flatpakrepo
 
-          rm -f /tmp/signing-probe.txt /tmp/signing-probe.sig
-          rm -rf "${GNUPGHOME}"
-
-      - name: Publish to gh-pages branch
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./public
-          publish_branch: gh-pages
-          force_orphan: true
+      - name: Publish to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin gh-pages
+          git worktree add /tmp/gh-pages origin/gh-pages
+          rsync -a --delete --exclude=.git public/ /tmp/gh-pages/
+          cd /tmp/gh-pages
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Hosted remote is already up to date"
+            exit 0
+          fi
+          git commit -m "Deploy signed Flatpak remote from ${GITHUB_SHA}"
+          git push origin HEAD:gh-pages
