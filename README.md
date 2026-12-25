@@ -42,7 +42,7 @@ The published catalog is the authoritative list of applications. An app is not a
 - The hosted OSTree repository must be GPG-signed. The publisher deploys the complete artifact once to `gh-pages`; app workflows do not deploy Pages independently.
 - `update-apps.yml` checks vendor feeds twice daily and re-downloads all current payloads weekly to detect same-URL repacks. It follows only declared HTTPS hosts, computes SHA-256/size, runs each app's `apply_extra` in an offline no-capabilities sandbox, and opens a review-only PR only when metadata or bytes change. It never auto-merges or edits scripts/permissions.
 
-See [Adding and Maintaining Applications](docs/ADDING-APPS.md), the [Cursor file-by-file import review](docs/CURSOR-FILE-REVIEW.md), and the [Cursor / Trae security review](docs/SECURITY-REVIEW-CURSOR-TRAE.md).
+See [Adding and Maintaining Applications](docs/ADDING-APPS.md), the [Cursor file-by-file import review](docs/CURSOR-FILE-REVIEW.md), the [Qoder file-by-file import review](docs/QODER-FILE-REVIEW.md), the [WorkBuddy domestic edition review](docs/WORKBUDDY-DOMESTIC-REVIEW.md), and the [Cursor / Trae security review](docs/SECURITY-REVIEW-CURSOR-TRAE.md).
 
 ## Maintenance status
 
