@@ -83,6 +83,9 @@ jobs:
           rm -rf public
           mkdir -p public
           cp -a repo public/repo
+          # Artifact archives do not preserve empty directories. Recreate the
+          # OSTree remote-ref namespace before build-update-repo enumerates refs.
+          mkdir -p public/repo/refs/remotes
           cp site/index.html public/index.html
           bash scripts/generate-flatpakrepo.sh
           flatpak build-update-repo public/repo \
