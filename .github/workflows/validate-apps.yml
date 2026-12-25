@@ -1,0 +1,70 @@
+name: Validate Flatpak applications
+
+on:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - 'scripts/**'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-flatpak-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Install validation and Flatpak tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder appstream shellcheck bubblewrap libarchive-tools python3-yaml curl jq
+
+      - name: Validate GitHub Actions workflow syntax
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+
+      - name: Compile Python validation and update tools
+        run: |
+          python3 -m py_compile \
+            scripts/validate-apps.py \
+            scripts/update-apps.py \
+            scripts/test-safe-extract.py \
+            scripts/test-apply-extra-fixture.py \
+            apps/com.cursor.Cursor/extract-data-tar.py
+
+      - name: Validate descriptors, payload pins and source paths
+        run: python3 scripts/validate-apps.py
+
+      - name: Dry-run vendor update resolver without downloading payloads
+        run: python3 scripts/update-apps.py --dry-run
+
+      - name: Test safe extra-data extraction against malicious archives
+        run: python3 scripts/test-safe-extract.py
+
+      - name: Test the real apply_extra script with a synthetic .deb
+        run: python3 scripts/test-apply-extra-fixture.py
+
+      - name: Lint packaging scripts
+        run: |
+          find apps scripts -type f \( -name '*.sh' -o -name '*-wrapper' \) -print0 | xargs -0 -r shellcheck -S warning
+
+      - name: Validate AppStream metadata
+        run: |
+          find apps -name '*.metainfo.xml' -print0 | while IFS= read -r -d '' file; do
+            appstreamcli validate --no-net "$file"
+          done
+
+      - name: Configure Flathub dependency remote
+        run: flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+
+      - name: Build all apps with the shared build runner (no publication credentials)
+        env:
+          FLATPAK_REPO_DIR: ${{ runner.temp }}/flatpak-validation-repo
+        run: bash scripts/build-apps.sh

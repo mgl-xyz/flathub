@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+unset ELECTRON_RUN_AS_NODE
+extra_root=/app/extra
+launcher_file="$extra_root/cursor-launcher"
+launcher=cursor
+if [ -r "$launcher_file" ]; then
+  IFS= read -r recorded < "$launcher_file" || recorded=""
+  [ -n "$recorded" ] && launcher="$recorded"
+fi
+. /app/bin/flatpark-sdk-extension-launcher
+enable_sdk_extensions /usr/lib/sdk
+exec zypak-wrapper "$extra_root/cursor/$launcher" --ozone-platform-hint=auto --disable-updates "$@"

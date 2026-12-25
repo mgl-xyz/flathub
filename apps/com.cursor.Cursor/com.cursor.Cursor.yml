@@ -1,0 +1,101 @@
+id: com.cursor.Cursor
+runtime: org.freedesktop.Sdk
+runtime-version: "26.08"
+sdk: org.freedesktop.Sdk
+# Electron app: use the Electron base app, which ships zypak. zypak redirects
+# Chromium's SUID sandbox onto the Flatpak sandbox, so Cursor keeps Chromium's
+# internal sandbox instead of launching with --no-sandbox. The base is a
+# prebuilt ref merged in at build time; the official upstream application tree
+# is fetched as extra-data and left unmodified.
+base: org.electronjs.Electron2.BaseApp
+base-version: "26.08"
+command: cursor
+separate-locales: false
+build-options:
+  no-debuginfo: true
+finish-args:
+  # VS Code-derived editor. The prebuilt tree bundles Chromium, its ffmpeg and
+  # swiftshader libraries, the Node-based extension host and every bundled
+  # extension; the GTK3, NSS, ATK, CUPS, DRM/GBM, ALSA and X11 stacks come from
+  # org.freedesktop.Platform 26.08.
+  - --share=ipc
+  # Model requests, sign-in, the extension marketplace and update checks.
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  # Chromium compositing for the editor, diff views and agent panel.
+  - --device=dri
+  # Editor sounds: the terminal bell and the accessibility signals that announce
+  # a finished agent run.
+  - --socket=pulseaudio
+  # Desktop notifications from the editor and its extensions.
+  - --talk-name=org.freedesktop.Notifications
+  # Sign-in tokens and extension credentials go to the system keyring when one
+  # is available; without this every launch starts signed out.
+  - --talk-name=org.freedesktop.secrets
+  # An IDE is pointed at existing source trees, and it holds its own extensions,
+  # CLI state and agent rules in a hardcoded ~/.cursor. Both need the real home:
+  # Flatpak redirects only the XDG dirs, and a project reached through the
+  # file-chooser portal is not at the path the integrated terminal, the agent
+  # and git would have to agree on. Declared in flatpark.yml
+  # policy.dangerous_permissions.
+  - --filesystem=home
+  # Strip a leaked ELECTRON_RUN_AS_NODE from the sandbox env so the editor — and
+  # zypak's spawned child/zygote processes, which the wrapper's own `unset`
+  # cannot reach — never start as plain Node.
+  - --unset-env=ELECTRON_RUN_AS_NODE
+  # App-local tools installed with mise are available to child processes.
+  - --env=PATH=/app/lib/flatpark-mise/bin:/var/data/mise/shims:/app/bin:/usr/bin
+add-extensions:
+  org.flatpark.Mise:
+    directory: lib/flatpark-mise
+    version: '1'
+modules:
+  - name: cursor
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 apply_extra.sh /app/bin/apply_extra
+      - install -Dm755 extract-data-tar.py /app/bin/extract-data-tar
+      - mkdir -p /app/lib/flatpark-mise
+      - install -Dm755 cursor-wrapper /app/bin/cursor
+      - install -Dm755 sdk-extension-launcher.sh /app/bin/flatpark-sdk-extension-launcher
+      - install -Dm644 com.cursor.Cursor.desktop /app/share/applications/com.cursor.Cursor.desktop
+      - install -Dm644 com.cursor.Cursor.url-handler.desktop /app/share/applications/com.cursor.Cursor.url-handler.desktop
+      - install -Dm644 com.cursor.Cursor.metainfo.xml /app/share/metainfo/com.cursor.Cursor.metainfo.xml
+      - install -Dm644 com.cursor.Cursor.xml /app/share/mime/packages/com.cursor.Cursor.xml
+      - install -Dm644 com.cursor.Cursor.svg /app/share/icons/hicolor/scalable/apps/com.cursor.Cursor.svg
+    sources:
+      # BEGIN MANAGED EXTRA-DATA
+      - type: extra-data
+        filename: cursor.deb
+        only-arches:
+          - x86_64
+        url: https://downloads.cursor.com/production/5bc9968f8fd296fb222e9752a5194c9ae05aa76c/linux/x64/deb/amd64/deb/cursor_3.36.4_amd64.deb
+        sha256: d2a02b428b7b0ec73a6b3910dd07a67d884ed2a0837e8b4816ddbce8478e63b3
+        size: 193001664
+      - type: extra-data
+        filename: cursor.deb
+        only-arches:
+          - aarch64
+        url: https://downloads.cursor.com/production/5bc9968f8fd296fb222e9752a5194c9ae05aa76c/linux/arm64/deb/arm64/deb/cursor_3.36.4_arm64.deb
+        sha256: 183fa63bfa20d6e4bd243a35d4d5d480e15fa88f4b5d461cee34824629c8dbe2
+        size: 168030604
+      # END MANAGED EXTRA-DATA
+      - type: file
+        path: apply_extra.sh
+      - type: file
+        path: extract-data-tar.py
+      - type: file
+        path: cursor-wrapper
+      - type: file
+        path: ../_shared/sdk-extension-launcher.sh
+      - type: file
+        path: com.cursor.Cursor.desktop
+      - type: file
+        path: com.cursor.Cursor.url-handler.desktop
+      - type: file
+        path: com.cursor.Cursor.metainfo.xml
+      - type: file
+        path: com.cursor.Cursor.xml
+      - type: file
+        path: com.cursor.Cursor.svg
