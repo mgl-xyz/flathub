@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXTRACTOR = ROOT / "apps/com.cursor.Cursor/extract-data-tar.py"
+EXTRACTOR = ROOT / "apps/_shared/extract-data-tar.py"
 
 
 def add_file(archive: tarfile.TarFile, name: str, data: bytes = b"payload") -> None:
